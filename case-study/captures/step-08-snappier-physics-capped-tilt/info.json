@@ -1,0 +1,13 @@
+{
+  "label": "step-08-snappier-physics-capped-tilt",
+  "commit": "addb1c7",
+  "subject": "Step 8: snappier physics, capped tilt, no ring dragging in the game",
+  "capturedAt": "2026-11-28T19:24:32.648Z",
+  "viewport": {
+    "width": 390,
+    "height": 844,
+    "deviceScaleFactor": 2,
+    "isMobile": true,
+    "hasTouch": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "label": "step-00-project-setup-with-vite",
+  "commit": "3ea5bb2",
+  "subject": "Step 0: project setup with Vite, Matter.js and Pages deploy",
+  "capturedAt": "2026-11-28T19:22:38.919Z",
+  "viewport": {
+    "width": 390,
+    "height": 844,
+    "deviceScaleFactor": 2,
+    "isMobile": true,
+    "hasTouch": true
+  }
+}

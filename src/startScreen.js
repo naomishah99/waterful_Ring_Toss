@@ -6,7 +6,7 @@ export function showStartScreen(onStart) {
   overlay.innerHTML = `
     <div class="vcr-row"><span>PLAY ▶</span><span>--:--</span></div>
     <h1>Water<br />Ring Toss</h1>
-    <button class="pixel-button big" type="button">Tap to start</button>
+    <button class="puffy-button blue big" type="button">Tap to start</button>
     <p>Hold your phone the way you want to play.<br />That position counts as level.</p>
     <p>Get every ring onto a peg. The clock starts on your first button press.</p>
     <div class="vcr-row"><span>SP 00:00:00</span></div>

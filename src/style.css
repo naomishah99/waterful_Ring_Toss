@@ -8,7 +8,6 @@
   --vcr-blue: #1730e6;
   --title-blue: linear-gradient(90deg, #0a2a8a, #2f8fd8);
   --water: #2fb2e0;
-  --ink: #0b2a5a; /* pixel outline and button text */
   --vcr-font: 'VT323', ui-monospace, monospace;
   --ui-font: Tahoma, Verdana, system-ui, sans-serif;
 }
@@ -50,90 +49,86 @@ body {
   display: none;
 }
 
-/* ---------- Buttons: liquid glass in a retro pixel outline ----------
-   Every button in the game uses this one style (the jet buttons on the
-   canvas are drawn to match in render.js). */
-.pixel-button {
-  --step: 3px;
-  --steps: polygon(
-    calc(var(--step) * 2) 0, calc(100% - var(--step) * 2) 0,
-    calc(100% - var(--step) * 2) var(--step), calc(100% - var(--step)) var(--step),
-    calc(100% - var(--step)) calc(var(--step) * 2), 100% calc(var(--step) * 2),
-    100% calc(100% - var(--step) * 2), calc(100% - var(--step)) calc(100% - var(--step) * 2),
-    calc(100% - var(--step)) calc(100% - var(--step)), calc(100% - var(--step) * 2) calc(100% - var(--step)),
-    calc(100% - var(--step) * 2) 100%, calc(var(--step) * 2) 100%,
-    calc(var(--step) * 2) calc(100% - var(--step)), var(--step) calc(100% - var(--step)),
-    var(--step) calc(100% - var(--step) * 2), 0 calc(100% - var(--step) * 2),
-    0 calc(var(--step) * 2), var(--step) calc(var(--step) * 2),
-    var(--step) var(--step), calc(var(--step) * 2) var(--step)
-  );
+/* ---------- Buttons: puffy candy buttons ----------
+   Soft, rounded and slightly 3D, in pastel candy colours (from the user's
+   reference). Every button uses this style; the jet buttons on the canvas
+   are drawn to match in render.js.
+   Colour variants: .pink .yellow .lime .blue */
+.puffy-button {
+  --fill: #ffc3e6;
+  --deep: #f2549f;
+  --text: color-mix(in srgb, var(--deep) 78%, #000);
   position: relative;
-  isolation: isolate;
-  padding: 7px 16px 9px;
+  padding: 8px 16px 9px;
   font: 22px/1 var(--vcr-font);
   letter-spacing: 0.5px;
   text-transform: uppercase;
   white-space: nowrap;
-  color: var(--ink);
-  text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.7);
-  background: none;
+  color: var(--text);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0) 60%),
+    var(--fill);
   border: 0;
-  border-radius: 0;
+  border-radius: 16px;
+  box-shadow:
+    /* soft white rim, like the edge of an inflated shape */
+    inset 0 0 0 3px rgba(255, 255, 255, 0.35),
+    /* top shine and shaded bottom inside */
+    inset 0 5px 8px rgba(255, 255, 255, 0.75),
+    inset 0 -6px 10px color-mix(in srgb, var(--deep) 40%, transparent),
+    /* a little thickness underneath, then a soft shadow */
+    0 4px 0 color-mix(in srgb, var(--deep) 55%, transparent),
+    0 8px 14px rgba(20, 30, 60, 0.18);
   cursor: pointer;
-  /* chunky pixel drop shadow */
-  filter: drop-shadow(0 3px 0 rgba(11, 42, 90, 0.35));
+  transition: transform 80ms ease, box-shadow 80ms ease;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* pixel outline */
-.pixel-button::before,
-.pixel-button::after {
-  content: '';
-  position: absolute;
-  clip-path: var(--steps);
+.puffy-button:active {
+  transform: translateY(3px) scale(0.98);
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 255, 255, 0.3),
+    inset 0 4px 6px rgba(255, 255, 255, 0.6),
+    inset 0 -4px 8px color-mix(in srgb, var(--deep) 45%, transparent),
+    0 1px 0 color-mix(in srgb, var(--deep) 55%, transparent),
+    0 3px 6px rgba(20, 30, 60, 0.15);
 }
 
-.pixel-button::before {
-  inset: 0;
-  z-index: -2;
-  background: var(--ink);
+.puffy-button.pink {
+  --fill: #ffc3e6;
+  --deep: #f2549f;
 }
 
-/* glass body: frosted aqua, a hard-edged pixel gloss across the top half,
-   two white pixel glints, and a darker bottom row */
-.pixel-button::after {
-  inset: var(--step);
-  z-index: -1;
+.puffy-button.yellow {
+  --fill: #ffe08a;
+  --deep: #f08c00;
+}
+
+.puffy-button.lime {
+  --fill: #c4f27a;
+  --deep: #3fae2a;
+}
+
+/* the bold blue pill, for the main actions */
+.puffy-button.blue {
+  --fill: #1a8cff;
+  --deep: #0a4fc4;
+  --text: #ffffff;
+  border-radius: 999px;
+  text-shadow: 0 1px 0 rgba(10, 60, 160, 0.5);
   background:
-    linear-gradient(#fff, #fff) calc(var(--step) * 2) var(--step) / calc(var(--step) * 3) var(--step) no-repeat,
-    linear-gradient(#fff, #fff) var(--step) calc(var(--step) * 2) / var(--step) calc(var(--step) * 2) no-repeat,
-    linear-gradient(0deg, rgba(11, 42, 90, 0.3) 0 var(--step), transparent var(--step)),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.75) 0 46%, rgba(255, 255, 255, 0.2) 46% 54%, transparent 54%),
-    linear-gradient(180deg, rgba(185, 240, 253, 0.7), rgba(45, 160, 222, 0.8));
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+    radial-gradient(110% 80% at 50% 0%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 60%),
+    var(--fill);
 }
 
-.pixel-button:active {
-  transform: translateY(3px);
-  filter: none;
-}
-
-.pixel-button:active::after {
-  background:
-    linear-gradient(180deg, rgba(11, 42, 90, 0.25) 0 var(--step), transparent var(--step)),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0 46%, transparent 46%),
-    linear-gradient(180deg, rgba(150, 225, 248, 0.75), rgba(30, 130, 200, 0.85));
-}
-
-.pixel-button.small {
-  padding: 5px 10px 7px;
+.puffy-button.small {
+  padding: 6px 12px 7px;
   font-size: 19px;
+  border-radius: 13px;
 }
 
-.pixel-button.big {
-  --step: 4px;
-  padding: 14px 30px 16px;
+.puffy-button.big {
+  padding: 15px 36px 16px;
   font-size: 30px;
 }
 
@@ -351,7 +346,7 @@ body {
   }
   .restart-button,
   .tune-toggle {
-    padding: 5px 7px 7px;
+    padding: 5px 8px 6px;
     font-size: 17px;
   }
 }

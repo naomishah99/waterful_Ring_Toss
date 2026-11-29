@@ -444,125 +444,179 @@ function drawGlass(ctx) {
 
 // ---------- controls ----------
 
-const INK = '#0b2a5a'; // pixel outline colour, shared with the HTML buttons
+// ---------- puffy candy controls (match the HTML .puffy-button style) ----------
 
-// Rectangle with stepped "pixel" corners (two steps of `s`)
-function steppedRect(ctx, x, y, w, h, s) {
+const CANDY = {
+  pink: { fill: '#ffc3e6', light: '#ffe3f3', deep: '#f2549f' },
+  lime: { fill: '#c4f27a', light: '#e4fbbd', deep: '#3fae2a' },
+  yellow: { fill: '#ffe08a', light: '#fff2c7', deep: '#f08c00' },
+  tray: '#ff5a5a',
+};
+const JET_COLORS = [CANDY.pink, CANDY.lime];
+
+const BTN_W = 80;
+const BTN_H = 66;
+const BTN_CORNER = 18;
+
+// Button outline: one side fully round (like a "D"), the other softly rounded,
+// so the two jet buttons mirror each other inside the tray
+function jetShape(ctx, x, y, w, h, roundSide) {
+  const full = h / 2;
+  const radii = roundSide === 'left' ? [full, BTN_CORNER, BTN_CORNER, full] : [BTN_CORNER, full, full, BTN_CORNER];
   ctx.beginPath();
-  ctx.moveTo(x + 2 * s, y);
-  ctx.lineTo(x + w - 2 * s, y);
-  ctx.lineTo(x + w - 2 * s, y + s);
-  ctx.lineTo(x + w - s, y + s);
-  ctx.lineTo(x + w - s, y + 2 * s);
-  ctx.lineTo(x + w, y + 2 * s);
-  ctx.lineTo(x + w, y + h - 2 * s);
-  ctx.lineTo(x + w - s, y + h - 2 * s);
-  ctx.lineTo(x + w - s, y + h - s);
-  ctx.lineTo(x + w - 2 * s, y + h - s);
-  ctx.lineTo(x + w - 2 * s, y + h);
-  ctx.lineTo(x + 2 * s, y + h);
-  ctx.lineTo(x + 2 * s, y + h - s);
-  ctx.lineTo(x + s, y + h - s);
-  ctx.lineTo(x + s, y + h - 2 * s);
-  ctx.lineTo(x, y + h - 2 * s);
-  ctx.lineTo(x, y + 2 * s);
-  ctx.lineTo(x + s, y + 2 * s);
-  ctx.lineTo(x + s, y + s);
-  ctx.lineTo(x + 2 * s, y + s);
+  ctx.roundRect(x, y, w, h, radii);
+}
+
+// Soft shadow on the *inside* of the current path: what makes a shape look
+// puffy. `k` converts world units to canvas pixels (shadowBlur ignores the
+// transform).
+function innerShadow(ctx, shape, color, blur, offsetY, k) {
+  ctx.save();
+  shape();
+  ctx.clip();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = blur * k;
+  ctx.shadowOffsetY = offsetY * k;
+  shape();
+  ctx.rect(-1000, -1000, 3000, 3000);
+  ctx.fillStyle = '#000';
+  ctx.fill('evenodd');
+  ctx.restore();
+}
+
+function drawTray(ctx, buttons) {
+  const left = buttons[0].x - BTN_W / 2 - 9;
+  const right = buttons[buttons.length - 1].x + BTN_W / 2 + 9;
+  const h = BTN_H + 18;
+  const y = buttons[0].y - h / 2;
+  // soft shadow under the tray
+  ctx.fillStyle = 'rgba(20, 30, 60, 0.18)';
+  ctx.beginPath();
+  ctx.roundRect(left, y + 5, right - left, h, h / 2);
+  ctx.fill();
+  ctx.fillStyle = CANDY.tray;
+  ctx.beginPath();
+  ctx.roundRect(left, y, right - left, h, h / 2);
+  ctx.fill();
+  // a slight sheen along the top edge
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
+  g.addColorStop(0.3, 'rgba(255, 255, 255, 0)');
+  g.addColorStop(1, 'rgba(120, 0, 20, 0.12)');
+  ctx.fillStyle = g;
+  ctx.fill();
+}
+
+// Rounded, chunky up-arrow icon
+function arrowIcon(ctx, cx, cy, s) {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - s);
+  ctx.lineTo(cx + s * 0.9, cy);
+  ctx.lineTo(cx + s * 0.38, cy);
+  ctx.lineTo(cx + s * 0.38, cy + s * 0.85);
+  ctx.lineTo(cx - s * 0.38, cy + s * 0.85);
+  ctx.lineTo(cx - s * 0.38, cy);
+  ctx.lineTo(cx - s * 0.9, cy);
   ctx.closePath();
 }
 
-// Jet button: liquid glass in a retro pixel outline, same style as the HTML
-// buttons. The water inside shows how full the pump is.
-const BTN_W = 78;
-const BTN_H = 64;
-const STEP = 3;
-function drawButton(ctx, b, jet, t) {
+// Jet button: a puffy candy shape. The darker "juice" rising inside shows the
+// pump refilling.
+function drawButton(ctx, b, jet, i, t, k) {
+  const col = JET_COLORS[i % JET_COLORS.length];
   const held = !!jet?.held;
+  const roundSide = i === 0 ? 'left' : 'right';
+  const press = held ? 3 : 0;
   const x = b.x - BTN_W / 2;
-  const y = b.y - BTN_H / 2 + (held ? STEP : 0);
-  const ix = x + STEP;
-  const iy = y + STEP;
-  const iw = BTN_W - STEP * 2;
-  const ih = BTN_H - STEP * 2;
+  const y = b.y - BTN_H / 2 + press;
+  const shape = () => jetShape(ctx, x, y, BTN_W, BTN_H, roundSide);
 
+  // thickness underneath (the 3D edge)
   if (!held) {
-    ctx.fillStyle = 'rgba(11, 42, 90, 0.35)';
-    steppedRect(ctx, x, y + STEP, BTN_W, BTN_H, STEP);
+    ctx.fillStyle = col.deep;
+    ctx.globalAlpha = 0.55;
+    jetShape(ctx, x, y + 4, BTN_W, BTN_H, roundSide);
     ctx.fill();
+    ctx.globalAlpha = 1;
   }
-  ctx.fillStyle = INK;
-  steppedRect(ctx, x, y, BTN_W, BTN_H, STEP);
+
+  // body
+  const g = ctx.createLinearGradient(0, y, 0, y + BTN_H);
+  g.addColorStop(0, col.light);
+  g.addColorStop(0.55, col.fill);
+  g.addColorStop(1, col.fill);
+  ctx.fillStyle = g;
+  shape();
   ctx.fill();
 
-  ctx.save();
-  steppedRect(ctx, ix, iy, iw, ih, STEP);
-  ctx.clip();
-  // glass body
-  const body = ctx.createLinearGradient(0, iy, 0, iy + ih);
-  body.addColorStop(0, held ? 'rgba(150, 225, 248, 1)' : 'rgba(195, 243, 253, 1)');
-  body.addColorStop(1, held ? 'rgba(30, 130, 200, 1)' : 'rgba(60, 170, 228, 1)');
-  ctx.fillStyle = body;
-  ctx.fillRect(ix, iy, iw, ih);
-  // water level = pump charge, with a blocky pixel wave on top
+  // pump charge: tinted juice rising from the bottom with a gentle wave
   const charge = jet ? jet.charge : 1;
-  const level = iy + ih - charge * ih * 0.85;
-  ctx.fillStyle = 'rgba(15, 105, 200, 0.75)';
-  for (let cx = ix; cx < ix + iw; cx += STEP) {
-    const wave = Math.round(Math.sin(cx * 0.2 + t * 5) * 1.5) * STEP * 0.5;
-    ctx.fillRect(cx, level + wave, STEP, iy + ih - level - wave);
-  }
-  // hard-edged pixel gloss over the top half
-  ctx.fillStyle = held ? 'rgba(255, 255, 255, 0.3)' : 'rgba(255, 255, 255, 0.5)';
-  ctx.fillRect(ix, iy, iw, ih * 0.46);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
-  ctx.fillRect(ix, iy + ih * 0.46, iw, STEP);
-  // darker bottom row
-  ctx.fillStyle = 'rgba(11, 42, 90, 0.3)';
-  ctx.fillRect(ix, iy + ih - STEP, iw, STEP);
+  const level = y + BTN_H - charge * BTN_H * 0.8;
+  ctx.save();
+  shape();
+  ctx.clip();
+  ctx.fillStyle = col.deep;
+  ctx.globalAlpha = held ? 0.3 : 0.2;
+  ctx.beginPath();
+  ctx.moveTo(x, y + BTN_H);
+  for (let dx = 0; dx <= BTN_W; dx += 4) ctx.lineTo(x + dx, level + Math.sin(dx * 0.15 + t * 4) * 1.6);
+  ctx.lineTo(x + BTN_W, y + BTN_H);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 
-  // white pixel glints in the top-left corner
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(ix + STEP * 2, iy + STEP, STEP * 3, STEP);
-  ctx.fillRect(ix + STEP, iy + STEP * 2, STEP, STEP * 2);
+  // puffiness: shaded bottom, bright top, soft white rim
+  innerShadow(ctx, shape, hexA(col.deep, 0.55), 9, -4, k);
+  innerShadow(ctx, shape, 'rgba(255, 255, 255, 0.9)', 7, 4, k);
+  innerShadow(ctx, shape, 'rgba(255, 255, 255, 0.55)', 4, 0, k);
 
-  // pixel up-arrow: this button pushes water up
-  ctx.fillStyle = INK;
-  const ax = b.x;
-  const ay = y + BTN_H / 2 - 9;
-  const P = 3;
-  for (let row = 0; row < 4; row++) ctx.fillRect(ax - P / 2 - row * P, ay + row * P, P * (row * 2 + 1), P);
-  ctx.fillRect(ax - P * 1.5, ay + 4 * P, P * 3, P * 3);
+  // icon, in the deeper colour, also slightly puffy
+  const iy = y + BTN_H / 2 + 1;
+  const icon = () => arrowIcon(ctx, b.x, iy, 15);
+  ctx.fillStyle = col.deep;
+  icon();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = col.deep;
+  ctx.stroke();
+  ctx.fill();
+  innerShadow(ctx, icon, 'rgba(255, 255, 255, 0.55)', 3, 2, k);
 }
 
-// Spirit level between the buttons: the bubble drifts to the high side
-function drawLevel(ctx, down) {
-  const w = 76;
-  const h = 22;
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
+// Spirit level between the buttons: a puffy yellow pill whose bubble drifts
+// to the high side
+function drawLevel(ctx, down, k) {
+  const col = CANDY.yellow;
+  const w = 62;
+  const h = 26;
   const x = WORLD.width / 2 - w / 2;
   const y = CONTROLS_AREA.y + CONTROLS_AREA.height / 2 - h / 2;
-  ctx.fillStyle = INK;
-  steppedRect(ctx, x, y, w, h, 2);
+  const shape = () => {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, h / 2);
+  };
+  ctx.fillStyle = col.fill;
+  shape();
   ctx.fill();
-  const g = ctx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, '#c3f3fd');
-  g.addColorStop(1, '#3caae4');
-  ctx.fillStyle = g;
-  steppedRect(ctx, x + 2, y + 2, w - 4, h - 4, 2);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-  ctx.fillRect(x + 4, y + 4, w - 8, (h - 8) * 0.45);
+  innerShadow(ctx, shape, hexA(col.deep, 0.5), 6, -3, k);
+  innerShadow(ctx, shape, 'rgba(255, 255, 255, 0.9)', 5, 3, k);
   // centre marks
-  ctx.fillStyle = INK;
-  ctx.fillRect(WORLD.width / 2 - 9, y + 4, 2, h - 8);
-  ctx.fillRect(WORLD.width / 2 + 7, y + 4, 2, h - 8);
-  // bubble (a blocky pixel oval)
-  const bx = Math.round(WORLD.width / 2 - Math.max(-1, Math.min(1, down.x / 0.5)) * (w / 2 - 13));
-  const by = y + h / 2;
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(bx - 6, by - 4, 12, 8);
-  ctx.fillRect(bx - 8, by - 2, 16, 4);
+  ctx.fillStyle = hexA(col.deep, 0.7);
+  ctx.beginPath();
+  ctx.roundRect(WORLD.width / 2 - 10, y + 6, 2.5, h - 12, 1.25);
+  ctx.roundRect(WORLD.width / 2 + 7.5, y + 6, 2.5, h - 12, 1.25);
+  ctx.fill();
+  // bubble
+  const bx = WORLD.width / 2 - Math.max(-1, Math.min(1, down.x / 0.5)) * (w / 2 - 13);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+  ctx.beginPath();
+  ctx.ellipse(bx, y + h / 2, 8, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 // ---------- main entry ----------
@@ -599,6 +653,8 @@ export function drawScene(view, engine, { pegs, jets, buttons, bubbles, down }) 
   drawPegScores(ctx, pegs);
   drawGlass(ctx);
 
-  buttons.forEach((b, i) => drawButton(ctx, b, jets[i], t));
-  drawLevel(ctx, down);
+  const k = view.scale * view.dpr; // world units -> canvas pixels
+  drawTray(ctx, buttons);
+  buttons.forEach((b, i) => drawButton(ctx, b, jets[i], i, t, k));
+  drawLevel(ctx, down, k);
 }

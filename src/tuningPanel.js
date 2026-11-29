@@ -45,7 +45,7 @@ export function createTuningPanel(actions = {}) {
   const params = load();
 
   const toggle = document.createElement('button');
-  toggle.className = 'tune-toggle';
+  toggle.className = 'tune-toggle pixel-button small';
   toggle.textContent = 'Tune';
 
   const panel = document.createElement('div');
@@ -93,6 +93,7 @@ export function createTuningPanel(actions = {}) {
   };
   for (const [label, fn] of Object.entries(allActions)) {
     const b = document.createElement('button');
+    b.className = 'pixel-button small';
     b.textContent = label;
     b.addEventListener('click', fn);
     buttons.append(b);

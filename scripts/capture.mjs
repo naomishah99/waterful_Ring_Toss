@@ -5,6 +5,7 @@
 //   npm run capture -- --label step-09-before         (current files)
 //   npm run capture -- --ref ad4c7d7 --label step-09  (any commit)
 //   npm run capture -- --history                       (every "Step N:" commit)
+//   add --time 19:30 to show the sea at a set time of day (from Step 9 on)
 //
 // The same script every time, so before/after shots line up. Tilt and shake
 // are simulated with the keyboard; record real-phone moments on the phone.
@@ -142,7 +143,7 @@ async function play(page, dir) {
   rmSync(join(dir, 'play.webm'));
 }
 
-async function capture({ ref, label }) {
+async function capture({ ref, label, time }) {
   const gameChanged = !ref && git('status', '--porcelain', '--', 'src', 'index.html', 'public') !== '';
   const commit = ref ? git('rev-parse', '--short', ref) : git('rev-parse', '--short', 'HEAD') + (gameChanged ? ' + uncommitted changes' : '');
   const subject = ref ? git('log', '-1', '--format=%s', ref) : label;
@@ -157,11 +158,11 @@ async function capture({ ref, label }) {
   try {
     const page = await browser.newPage();
     await page.setViewport(VIEWPORT);
-    await page.goto(url, { waitUntil: 'networkidle0' });
+    await page.goto(time ? `${url}?time=${time}` : url, { waitUntil: 'networkidle0' });
     await play(page, dir);
     writeFileSync(
       join(dir, 'info.json'),
-      JSON.stringify({ label, commit, subject, capturedAt: new Date().toISOString(), viewport: VIEWPORT }, null, 2) + '\n',
+      JSON.stringify({ label, commit, subject, timeOfDay: time ?? 'clock', capturedAt: new Date().toISOString(), viewport: VIEWPORT }, null, 2) + '\n',
     );
     console.log(`  saved to case-study/captures/${label}/`);
   } finally {
@@ -189,5 +190,5 @@ if (opt('history')) {
     console.error('Give a --label, e.g.  npm run capture -- --label step-09-before');
     process.exit(1);
   }
-  await capture({ ref: opt('ref'), label: slug(label) });
+  await capture({ ref: opt('ref'), label: slug(label), time: opt('time') });
 }

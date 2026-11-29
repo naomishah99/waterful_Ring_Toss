@@ -8,6 +8,7 @@
   --vcr-blue: #1730e6;
   --title-blue: linear-gradient(90deg, #0a2a8a, #2f8fd8);
   --water: #2fb2e0;
+  --ink: #0b2a5a; /* pixel outline and button text */
   --vcr-font: 'VT323', ui-monospace, monospace;
   --ui-font: Tahoma, Verdana, system-ui, sans-serif;
 }
@@ -49,31 +50,91 @@ body {
   display: none;
 }
 
-/* ---------- 90s bevelled buttons ---------- */
-.restart-button,
-.tune-toggle,
-.tune-buttons button {
-  padding: 5px 12px;
-  font: 13px var(--ui-font);
-  color: var(--dark);
-  background: var(--frame);
+/* ---------- Buttons: liquid glass in a retro pixel outline ----------
+   Every button in the game uses this one style (the jet buttons on the
+   canvas are drawn to match in render.js). */
+.pixel-button {
+  --step: 3px;
+  --steps: polygon(
+    calc(var(--step) * 2) 0, calc(100% - var(--step) * 2) 0,
+    calc(100% - var(--step) * 2) var(--step), calc(100% - var(--step)) var(--step),
+    calc(100% - var(--step)) calc(var(--step) * 2), 100% calc(var(--step) * 2),
+    100% calc(100% - var(--step) * 2), calc(100% - var(--step)) calc(100% - var(--step) * 2),
+    calc(100% - var(--step)) calc(100% - var(--step)), calc(100% - var(--step) * 2) calc(100% - var(--step)),
+    calc(100% - var(--step) * 2) 100%, calc(var(--step) * 2) 100%,
+    calc(var(--step) * 2) calc(100% - var(--step)), var(--step) calc(100% - var(--step)),
+    var(--step) calc(100% - var(--step) * 2), 0 calc(100% - var(--step) * 2),
+    0 calc(var(--step) * 2), var(--step) calc(var(--step) * 2),
+    var(--step) var(--step), calc(var(--step) * 2) var(--step)
+  );
+  position: relative;
+  isolation: isolate;
+  padding: 7px 16px 9px;
+  font: 22px/1 var(--vcr-font);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink);
+  text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.7);
+  background: none;
   border: 0;
   border-radius: 0;
-  box-shadow:
-    inset -1px -1px 0 var(--dark),
-    inset 1px 1px 0 var(--light),
-    inset -2px -2px 0 var(--shadow),
-    inset 2px 2px 0 #e4e6e8;
+  cursor: pointer;
+  /* chunky pixel drop shadow */
+  filter: drop-shadow(0 3px 0 rgba(11, 42, 90, 0.35));
+  -webkit-tap-highlight-color: transparent;
 }
 
-.restart-button:active,
-.tune-toggle:active,
-.tune-buttons button:active {
-  box-shadow:
-    inset 1px 1px 0 var(--dark),
-    inset -1px -1px 0 var(--light),
-    inset 2px 2px 0 var(--shadow);
-  padding: 6px 11px 4px 13px;
+/* pixel outline */
+.pixel-button::before,
+.pixel-button::after {
+  content: '';
+  position: absolute;
+  clip-path: var(--steps);
+}
+
+.pixel-button::before {
+  inset: 0;
+  z-index: -2;
+  background: var(--ink);
+}
+
+/* glass body: frosted aqua, a hard-edged pixel gloss across the top half,
+   two white pixel glints, and a darker bottom row */
+.pixel-button::after {
+  inset: var(--step);
+  z-index: -1;
+  background:
+    linear-gradient(#fff, #fff) calc(var(--step) * 2) var(--step) / calc(var(--step) * 3) var(--step) no-repeat,
+    linear-gradient(#fff, #fff) var(--step) calc(var(--step) * 2) / var(--step) calc(var(--step) * 2) no-repeat,
+    linear-gradient(0deg, rgba(11, 42, 90, 0.3) 0 var(--step), transparent var(--step)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.75) 0 46%, rgba(255, 255, 255, 0.2) 46% 54%, transparent 54%),
+    linear-gradient(180deg, rgba(185, 240, 253, 0.7), rgba(45, 160, 222, 0.8));
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.pixel-button:active {
+  transform: translateY(3px);
+  filter: none;
+}
+
+.pixel-button:active::after {
+  background:
+    linear-gradient(180deg, rgba(11, 42, 90, 0.25) 0 var(--step), transparent var(--step)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0 46%, transparent 46%),
+    linear-gradient(180deg, rgba(150, 225, 248, 0.75), rgba(30, 130, 200, 0.85));
+}
+
+.pixel-button.small {
+  padding: 5px 10px 7px;
+  font-size: 19px;
+}
+
+.pixel-button.big {
+  --step: 4px;
+  padding: 14px 30px 16px;
+  font-size: 30px;
 }
 
 .restart-button {
@@ -175,34 +236,9 @@ body {
 
 .tune-buttons button {
   flex: 1;
-  padding: 7px;
 }
 
 /* ---------- Liquid glass ---------- */
-.glass-button {
-  padding: 14px 34px;
-  white-space: nowrap;
-  font: 26px var(--vcr-font);
-  color: #fff;
-  text-transform: uppercase;
-  text-shadow: 0 1px 2px rgba(0, 40, 90, 0.6);
-  background:
-    radial-gradient(120% 90% at 30% 15%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 45%),
-    linear-gradient(180deg, rgba(160, 235, 250, 0.55), rgba(30, 140, 210, 0.75));
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: 999px;
-  box-shadow:
-    inset 0 -6px 12px rgba(0, 60, 140, 0.35),
-    inset 0 2px 2px rgba(255, 255, 255, 0.8),
-    0 8px 20px rgba(0, 40, 90, 0.35);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-}
-
-.glass-button:active {
-  transform: scale(0.96);
-}
-
 .glass-card {
   box-sizing: border-box;
   width: min(300px, 100%);
@@ -315,6 +351,7 @@ body {
   }
   .restart-button,
   .tune-toggle {
-    padding: 5px 7px;
+    padding: 5px 7px 7px;
+    font-size: 17px;
   }
 }

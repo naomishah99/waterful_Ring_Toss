@@ -1,0 +1,14 @@
+{
+  "label": "step-09-after-2300",
+  "commit": "ffef3e4 + uncommitted changes",
+  "subject": "step-09-after-2300",
+  "timeOfDay": "23:00",
+  "capturedAt": "2026-11-29T22:10:07.202Z",
+  "viewport": {
+    "width": 390,
+    "height": 844,
+    "deviceScaleFactor": 2,
+    "isMobile": true,
+    "hasTouch": true
+  }
+}

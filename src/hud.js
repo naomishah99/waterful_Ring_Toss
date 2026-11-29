@@ -12,7 +12,7 @@ export function createHud({ onRestart }) {
   hud.setAttribute('aria-live', 'polite');
 
   const restart = document.createElement('button');
-  restart.className = 'restart-button';
+  restart.className = 'restart-button pixel-button small';
   restart.type = 'button';
   restart.textContent = 'Restart';
   restart.addEventListener('click', () => {
@@ -43,7 +43,7 @@ export function createHud({ onRestart }) {
         <div class="glass-card">
           <h2>All rings on!</h2>
           <p>${formatTime(time)} · ${pressesText(presses)}</p>
-          <button class="glass-button" type="button">Play again</button>
+          <button class="pixel-button big" type="button">Play again</button>
         </div>
       `;
       winScreen.querySelector('button').addEventListener('click', onRestart);

@@ -88,7 +88,14 @@ async function play(page, dir) {
     b?.click();
     return !!b;
   });
-  if (started) await sleep(2200); // motion sensor check times out, then keys take over
+  // Console versions (Step 9 on): no start screen; the LCD waits for a key
+  const attract = !started && (await page.evaluate(() => window.game?.arcade?.state.mode === 'attract'));
+  if (attract) {
+    await page.keyboard.down('a');
+    await sleep(120);
+    await page.keyboard.up('a');
+  }
+  if (started || attract) await sleep(2200); // motion sensor check times out, then keys take over
 
   const video = await page.screencast({ path: join(dir, 'play.webm'), fps: 30 });
   await sleep(800);

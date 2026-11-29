@@ -1,4 +1,6 @@
-// Step 9: visual design. Debug tools only with ?debug in the URL.
+// Step 9: visual design. The game lives inside a handheld console: the LCD
+// shows messages and you press the console's keys to start and carry on.
+// Debug tools only with ?debug in the URL; the Tune panel with ?debug or ?tune.
 import Matter from 'matter-js';
 import '@fontsource/vt323';
 import { RING } from './config.js';
@@ -14,10 +16,9 @@ import { createJets } from './jets.js';
 import { setupControls, buttonLayout } from './controls.js';
 import { createTilt } from './tilt.js';
 import { createShake } from './shake.js';
-import { showStartScreen } from './startScreen.js';
 import { createPegs, updateScoring, totalScored, resetScoring } from './pegs.js';
 import { createGame } from './game.js';
-import { createHud } from './hud.js';
+import { createArcade } from './arcade.js';
 import { createTuningPanel } from './tuningPanel.js';
 import { setupDebugInput } from './debugInput.js';
 
@@ -34,11 +35,54 @@ const shake = createShake();
 const bubbles = createBubbles();
 let rings = spawnRings(engine.world);
 
-setupControls({ canvas, view, jets });
 const debugInput = setupDebugInput({ canvas, view, engine, getRings: () => rings });
+const arcade = createArcade({ ringCount: RING.count });
+const game = createGame({ ringCount: RING.count, onWin: () => bubbles.burst(1.3) });
 
-const hud = createHud({ onRestart: () => newRound('floor') });
-const game = createGame({ ringCount: RING.count, onWin: (result) => hud.showWin(result) });
+// Motion sensors (tilt and shake). iPhones only allow asking for them from a
+// tap or click, so this runs on the first one (or the first key on a laptop).
+let sensorsRequested = false;
+function ensureSensors() {
+  if (sensorsRequested) return;
+  sensorsRequested = true;
+  tilt.enable().then((source) => {
+    if (source === 'sensor') shake.start();
+  });
+}
+canvas.addEventListener('click', ensureSensors);
+canvas.addEventListener('touchend', ensureSensors);
+window.addEventListener('keydown', ensureSensors);
+
+// The jet keys either fire a jet or, while the LCD is waiting ("press a key"),
+// start the next round. A key press used to start doesn't also fire a jet.
+const swallowed = new Set();
+const keys = {
+  press(i) {
+    if (arcade.keyToContinue(game)) {
+      swallowed.add(i);
+      startRound();
+      return;
+    }
+    jets.press(i);
+  },
+  release(i) {
+    if (swallowed.delete(i)) return;
+    jets.release(i);
+  },
+};
+function startRound() {
+  newRound('floor');
+  arcade.startedRound();
+}
+const controls = setupControls({
+  canvas,
+  view,
+  jets: keys,
+  onReset: () => {
+    arcade.keyToContinue(game);
+    startRound();
+  },
+});
 
 // Start a fresh round with the rings placed by `mode` ('floor' or 'scatter')
 function newRound(mode) {
@@ -49,12 +93,12 @@ function newRound(mode) {
   bubbles.reset();
   rings = spawnRings(engine.world, rings, mode);
   game.reset(jets.pressCount);
-  hud.hideWin();
 }
 
 // Dragging/poking rings is a testing tool only: it isn't offered in the real
 // game. Add ?debug to the URL to get the toggle.
-const debugAllowed = new URLSearchParams(location.search).has('debug');
+const params = new URLSearchParams(location.search);
+const debugAllowed = params.has('debug');
 const tuning = createTuningPanel({
   'Re-level': () => tilt.relevel(),
   ...(debugAllowed && {
@@ -66,11 +110,8 @@ const tuning = createTuningPanel({
     },
   }),
 });
-
-showStartScreen(async () => {
-  const source = await tilt.enable();
-  if (source === 'sensor') shake.start();
-});
+// The Tune panel is a developer tool; it would sit on top of the console
+document.querySelector('.tune-toggle').hidden = !(debugAllowed || params.has('tune'));
 
 startLoop({
   update(dt) {
@@ -89,11 +130,20 @@ startLoop({
     Matter.Engine.update(engine, dt);
     updateScoring(rings, pegs);
     game.update(dt / 1000, jets.pressCount, totalScored(pegs));
+    arcade.update(dt / 1000, game, totalScored(pegs), shake.state.level > 0);
   },
   render(stats) {
-    drawScene(view, engine, { pegs, jets: jets.jets, buttons: buttonLayout, bubbles: bubbles.list, down: tilt.down() });
+    const scored = totalScored(pegs);
+    drawScene(view, engine, {
+      pegs,
+      jets: jets.jets,
+      buttons: buttonLayout,
+      bubbles: bubbles.list,
+      down: tilt.down(),
+      lcd: arcade.lines(game, scored),
+      resetHeld: controls.resetHeld(),
+    });
     if (debugInput.enabled) drawDebug(view, engine, { water });
-    hud.update(game, totalScored(pegs), RING.count);
     if (debugInput.enabled) {
       const tiltDeg = Math.round((tilt.state.angle * 180) / Math.PI);
       const keysHelp = tilt.state.source === 'keys' ? ' (arrows, space)' : '';
@@ -107,4 +157,4 @@ startLoop({
 });
 
 // Exposed for testing from the browser console
-window.game = { Matter, engine, pegs, water, jets, tilt, shake, bubbles, game, debugInput, get rings() { return rings; } };
+window.game = { Matter, engine, pegs, water, jets, tilt, shake, bubbles, game, arcade, debugInput, get rings() { return rings; } };

@@ -1,11 +1,11 @@
-// The game's look (Step 9). Moodboard: underwater light shining down through
-// the water, a grey 90s bevelled window frame, and liquid-glass pixel buttons.
-// The sea is a flat, cartoony seabed with drifting sea flowers whose colours
-// follow the real time of day (timeOfDay.js).
+// The game's look (Step 9): a cartoony seabed whose colours follow the real
+// time of day (timeOfDay.js), inside a handheld console (device.js) with an
+// LCD screen and chunky keycaps.
 //
 // Everything is drawn in world units (see view.js), back to front.
 import Matter from 'matter-js';
-import { WORLD, TANK, CONTROLS_AREA, RING, PEGS } from './config.js';
+import { TANK, RING, PEGS } from './config.js';
+import { BACKDROP_COLOR, drawConsoleBase, drawTankEdge, drawJetKey, drawResetKey, drawPumpLights, drawLevel, drawLcd } from './device.js';
 import { currentHour, paletteAt } from './timeOfDay.js';
 
 export const FONT = "'VT323', ui-monospace, monospace";
@@ -67,14 +67,6 @@ function shade(hex, amount) {
 }
 
 // ---------- the scene ----------
-
-function drawFrame(ctx) {
-  ctx.fillStyle = C.frame;
-  ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-  bevel(ctx, 0, 0, WORLD.width, WORLD.height, true);
-  // tank sits in a sunken well
-  bevel(ctx, TANK.x - 3, TANK.y - 3, TANK.width + 6, TANK.height + 6, false);
-}
 
 // Tiny seeded random, so the scenery is laid out the same every time
 function seeded(seed) {
@@ -442,183 +434,6 @@ function drawGlass(ctx) {
   ctx.restore();
 }
 
-// ---------- controls ----------
-
-// ---------- puffy candy controls (match the HTML .puffy-button style) ----------
-
-const CANDY = {
-  pink: { fill: '#ffc3e6', light: '#ffe3f3', deep: '#f2549f' },
-  lime: { fill: '#c4f27a', light: '#e4fbbd', deep: '#3fae2a' },
-  yellow: { fill: '#ffe08a', light: '#fff2c7', deep: '#f08c00' },
-  tray: '#ff5a5a',
-};
-const JET_COLORS = [CANDY.pink, CANDY.lime];
-
-const BTN_W = 80;
-const BTN_H = 66;
-const BTN_CORNER = 18;
-
-// Button outline: one side fully round (like a "D"), the other softly rounded,
-// so the two jet buttons mirror each other inside the tray
-function jetShape(ctx, x, y, w, h, roundSide) {
-  const full = h / 2;
-  const radii = roundSide === 'left' ? [full, BTN_CORNER, BTN_CORNER, full] : [BTN_CORNER, full, full, BTN_CORNER];
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, radii);
-}
-
-// Soft shadow on the *inside* of the current path: what makes a shape look
-// puffy. `k` converts world units to canvas pixels (shadowBlur ignores the
-// transform).
-function innerShadow(ctx, shape, color, blur, offsetY, k) {
-  ctx.save();
-  shape();
-  ctx.clip();
-  ctx.shadowColor = color;
-  ctx.shadowBlur = blur * k;
-  ctx.shadowOffsetY = offsetY * k;
-  shape();
-  ctx.rect(-1000, -1000, 3000, 3000);
-  ctx.fillStyle = '#000';
-  ctx.fill('evenodd');
-  ctx.restore();
-}
-
-function drawTray(ctx, buttons) {
-  const left = buttons[0].x - BTN_W / 2 - 9;
-  const right = buttons[buttons.length - 1].x + BTN_W / 2 + 9;
-  const h = BTN_H + 18;
-  const y = buttons[0].y - h / 2;
-  // soft shadow under the tray
-  ctx.fillStyle = 'rgba(20, 30, 60, 0.18)';
-  ctx.beginPath();
-  ctx.roundRect(left, y + 5, right - left, h, h / 2);
-  ctx.fill();
-  ctx.fillStyle = CANDY.tray;
-  ctx.beginPath();
-  ctx.roundRect(left, y, right - left, h, h / 2);
-  ctx.fill();
-  // a slight sheen along the top edge
-  const g = ctx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
-  g.addColorStop(0.3, 'rgba(255, 255, 255, 0)');
-  g.addColorStop(1, 'rgba(120, 0, 20, 0.12)');
-  ctx.fillStyle = g;
-  ctx.fill();
-}
-
-// Rounded, chunky up-arrow icon
-function arrowIcon(ctx, cx, cy, s) {
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - s);
-  ctx.lineTo(cx + s * 0.9, cy);
-  ctx.lineTo(cx + s * 0.38, cy);
-  ctx.lineTo(cx + s * 0.38, cy + s * 0.85);
-  ctx.lineTo(cx - s * 0.38, cy + s * 0.85);
-  ctx.lineTo(cx - s * 0.38, cy);
-  ctx.lineTo(cx - s * 0.9, cy);
-  ctx.closePath();
-}
-
-// Jet button: a puffy candy shape. The darker "juice" rising inside shows the
-// pump refilling.
-function drawButton(ctx, b, jet, i, t, k) {
-  const col = JET_COLORS[i % JET_COLORS.length];
-  const held = !!jet?.held;
-  const roundSide = i === 0 ? 'left' : 'right';
-  const press = held ? 3 : 0;
-  const x = b.x - BTN_W / 2;
-  const y = b.y - BTN_H / 2 + press;
-  const shape = () => jetShape(ctx, x, y, BTN_W, BTN_H, roundSide);
-
-  // thickness underneath (the 3D edge)
-  if (!held) {
-    ctx.fillStyle = col.deep;
-    ctx.globalAlpha = 0.55;
-    jetShape(ctx, x, y + 4, BTN_W, BTN_H, roundSide);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-
-  // body
-  const g = ctx.createLinearGradient(0, y, 0, y + BTN_H);
-  g.addColorStop(0, col.light);
-  g.addColorStop(0.55, col.fill);
-  g.addColorStop(1, col.fill);
-  ctx.fillStyle = g;
-  shape();
-  ctx.fill();
-
-  // pump charge: tinted juice rising from the bottom with a gentle wave
-  const charge = jet ? jet.charge : 1;
-  const level = y + BTN_H - charge * BTN_H * 0.8;
-  ctx.save();
-  shape();
-  ctx.clip();
-  ctx.fillStyle = col.deep;
-  ctx.globalAlpha = held ? 0.3 : 0.2;
-  ctx.beginPath();
-  ctx.moveTo(x, y + BTN_H);
-  for (let dx = 0; dx <= BTN_W; dx += 4) ctx.lineTo(x + dx, level + Math.sin(dx * 0.15 + t * 4) * 1.6);
-  ctx.lineTo(x + BTN_W, y + BTN_H);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-
-  // puffiness: shaded bottom, bright top, soft white rim
-  innerShadow(ctx, shape, hexA(col.deep, 0.55), 9, -4, k);
-  innerShadow(ctx, shape, 'rgba(255, 255, 255, 0.9)', 7, 4, k);
-  innerShadow(ctx, shape, 'rgba(255, 255, 255, 0.55)', 4, 0, k);
-
-  // icon, in the deeper colour, also slightly puffy
-  const iy = y + BTN_H / 2 + 1;
-  const icon = () => arrowIcon(ctx, b.x, iy, 15);
-  ctx.fillStyle = col.deep;
-  icon();
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = col.deep;
-  ctx.stroke();
-  ctx.fill();
-  innerShadow(ctx, icon, 'rgba(255, 255, 255, 0.55)', 3, 2, k);
-}
-
-function hexA(hex, a) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
-}
-
-// Spirit level between the buttons: a puffy yellow pill whose bubble drifts
-// to the high side
-function drawLevel(ctx, down, k) {
-  const col = CANDY.yellow;
-  const w = 62;
-  const h = 26;
-  const x = WORLD.width / 2 - w / 2;
-  const y = CONTROLS_AREA.y + CONTROLS_AREA.height / 2 - h / 2;
-  const shape = () => {
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, h / 2);
-  };
-  ctx.fillStyle = col.fill;
-  shape();
-  ctx.fill();
-  innerShadow(ctx, shape, hexA(col.deep, 0.5), 6, -3, k);
-  innerShadow(ctx, shape, 'rgba(255, 255, 255, 0.9)', 5, 3, k);
-  // centre marks
-  ctx.fillStyle = hexA(col.deep, 0.7);
-  ctx.beginPath();
-  ctx.roundRect(WORLD.width / 2 - 10, y + 6, 2.5, h - 12, 1.25);
-  ctx.roundRect(WORLD.width / 2 + 7.5, y + 6, 2.5, h - 12, 1.25);
-  ctx.fill();
-  // bubble
-  const bx = WORLD.width / 2 - Math.max(-1, Math.min(1, down.x / 0.5)) * (w / 2 - 13);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-  ctx.beginPath();
-  ctx.ellipse(bx, y + h / 2, 8, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
-}
-
 // ---------- main entry ----------
 
 // The palette only changes slowly, so work it out once a second
@@ -632,15 +447,15 @@ function currentPalette(nowMs) {
   return palette;
 }
 
-export function drawScene(view, engine, { pegs, jets, buttons, bubbles, down }) {
+export function drawScene(view, engine, { pegs, jets, buttons, bubbles, down, lcd, resetHeld }) {
   const { ctx } = view;
   const now = performance.now();
   const t = now / 1000;
   const pal = currentPalette(now);
-  view.clear(C.frame); // letterbox bars match the frame
-  view.applyTransform();
+  const k = view.scale * view.dpr; // world units -> canvas pixels
+  view.clear(BACKDROP_COLOR);
+  drawConsoleBase(view, buttons); // body, bezels, LCD glass, key wells
 
-  drawFrame(ctx);
   drawSea(ctx, t, pal);
   drawNozzles(ctx, jets);
 
@@ -652,9 +467,11 @@ export function drawScene(view, engine, { pegs, jets, buttons, bubbles, down }) 
   drawBubbles(ctx, bubbles);
   drawPegScores(ctx, pegs);
   drawGlass(ctx);
+  drawTankEdge(ctx);
 
-  const k = view.scale * view.dpr; // world units -> canvas pixels
-  drawTray(ctx, buttons);
-  buttons.forEach((b, i) => drawButton(ctx, b, jets[i], i, t, k));
+  drawLcd(ctx, lcd, k);
   drawLevel(ctx, down, k);
+  drawPumpLights(ctx, jets, buttons);
+  buttons.forEach((b, i) => drawJetKey(ctx, b, jets[i], i, k));
+  drawResetKey(ctx, resetHeld, k);
 }

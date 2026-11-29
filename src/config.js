@@ -1,25 +1,45 @@
 // All game measurements are in "world units", not screen pixels.
-// The world is always 360 x 640 (a 9:16 portrait phone shape) and gets scaled to
-// fit whatever screen it's on, so physics behaves the same on every phone.
+// The world is always 360 x 760 (a tall phone shape) and gets scaled to fit
+// whatever screen it's on, so physics behaves the same on every phone.
+//
+// The whole world is one handheld console (Step 9): an LCD screen at the top,
+// the water tank in the middle, and keys at the bottom.
 
 export const WORLD = {
   width: 360,
-  height: 640,
+  height: 760,
 };
 
-// The water tank, inside the world. The space below it is kept free for the
-// jet buttons (Step 4).
+// The console's body, inside the world
+export const CONSOLE = {
+  x: 8,
+  y: 8,
+  width: 344,
+  height: 744,
+  radius: 42,
+};
+
+// The LCD screen across the top: messages, time, presses and score
+export const LCD = {
+  x: 30,
+  y: 26,
+  width: 300,
+  height: 60,
+};
+
+// The water tank, below the screen
 export const TANK = {
-  x: 16,
-  y: 16,
-  width: 328,
-  height: 500,
+  x: 30,
+  y: 112,
+  width: 300,
+  height: 480,
   wallThickness: 60, // thick walls so fast-moving rings can't pass through
 };
 
+// The keys, below the tank
 export const CONTROLS_AREA = {
-  y: TANK.y + TANK.height + 12,
-  height: WORLD.height - (TANK.y + TANK.height + 12) - 16,
+  y: TANK.y + TANK.height + 18,
+  height: 118,
 };
 
 export const PHYSICS = {
@@ -42,8 +62,8 @@ export const RING = {
 // but the 34-unit stopper doesn't.
 export const PEGS = {
   positions: [{ x: 120 }, { x: 240 }],
-  tipY: 230, // top of the peg
-  baseY: 300, // top of the stopper
+  tipY: TANK.y + TANK.height - 286, // top of the peg (286 above the floor)
+  baseY: TANK.y + TANK.height - 216, // top of the stopper
   width: 8,
   stopperWidth: 34,
   stopperHeight: 6,
@@ -84,10 +104,17 @@ export const JETS = {
   refillTime: 0.4, // seconds with the button up to fully refill the pump
 };
 
-// On-screen buttons, one per nozzle, in the area under the tank
+// Jet keys, one under each nozzle, plus a small Reset key between them
 export const BUTTONS = {
-  radius: 34,
-  hitRadius: 50, // a little forgiving for thumbs
+  size: 86, // keycap width and height
+  hitRadius: 56, // a little forgiving for thumbs
+};
+
+export const RESET_KEY = {
+  x: WORLD.width / 2,
+  y: CONTROLS_AREA.y + 82,
+  width: 62,
+  height: 26,
 };
 
 // Hard speed limit (units per step). Thin pegs could otherwise be skipped

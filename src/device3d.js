@@ -2,7 +2,7 @@
 // game. Modelled on the user's reference renders: no outlines anywhere, just
 // light, reflections and soft shadows.
 //
-//   - brushed aluminium body that fills the whole screen
+//   - bead-blasted aluminium body (#8E9093, fine micro-grain) that fills the screen
 //   - recesses machined into it with rounded (filleted) edges: a stepped
 //     bezel for the tank and the LCD, wells for the keys, holes for the pump
 //     lights, the spirit level and the speaker grille
@@ -74,20 +74,24 @@ function toPath(points, PathType = THREE.Path) {
 // A machined edge going down into a hole: a quarter-round fillet of radius R
 // from the flat surface at `top`, then a straight wall down to `bottom`.
 // `rect` is the hole's edge (where the wall is).
-function filletGeometry(rect, R, top, bottom, segs = 6) {
+// Vertex colours darken the wall towards the bottom: cheap ambient occlusion
+// in the crevice. `aoBottom` is how dark it gets at the bottom (0..1).
+function filletGeometry(rect, R, top, bottom, segs = 6, aoBottom = 0.5) {
   const pts = roundedRectPoints(rect.x, rect.y, rect.w, rect.h, rect.r);
   const rings = [];
   for (let k = 0; k <= segs; k++) {
     const th = (k / segs) * (Math.PI / 2);
-    rings.push({ off: R * (1 - Math.sin(th)), z: top - R * (1 - Math.cos(th)), ns: Math.sin(th), nz: Math.cos(th) });
+    rings.push({ off: R * (1 - Math.sin(th)), z: top - R * (1 - Math.cos(th)), ns: Math.sin(th), nz: Math.cos(th), ao: 1 - 0.12 * (k / segs) });
   }
-  rings.push({ off: 0, z: bottom, ns: 1, nz: 0 });
+  rings.push({ off: 0, z: bottom, ns: 1, nz: 0, ao: aoBottom });
 
   const pos = [];
   const nor = [];
+  const col = [];
   for (const ring of rings) {
     for (const p of pts) {
       pos.push(p.x + p.nx * ring.off, p.y + p.ny * ring.off, ring.z);
+      col.push(ring.ao, ring.ao, ring.ao);
       // facing into the hole (and up at the top of the fillet)
       nor.push(-p.nx * ring.ns, -p.ny * ring.ns, ring.nz);
     }
@@ -106,6 +110,7 @@ function filletGeometry(rect, R, top, bottom, segs = 6) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
   return g;
 }
@@ -121,23 +126,23 @@ function flatWithHoles(outerPoints, holes, z) {
 
 // ---------- textures ----------
 
-// Fine horizontal streaks, for brushed metal
-function brushedTexture() {
+// Fine, even micro-grain, for bead-blasted metal (used as a roughness and
+// bump map; UVs are in world units)
+function grainTexture() {
+  const size = 256;
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
+  c.width = c.height = size;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#808080';
-  ctx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 2600; i++) {
-    const y = Math.random() * 512;
-    const v = 100 + Math.random() * 60;
-    ctx.fillStyle = `rgba(${v}, ${v}, ${v}, ${0.25 + Math.random() * 0.35})`;
-    ctx.fillRect(Math.random() * 512 - 256, y, 120 + Math.random() * 500, 0.6 + Math.random() * 0.8);
+  const img = ctx.createImageData(size, size);
+  for (let i = 0; i < size * size; i++) {
+    const v = 128 + (Math.random() - 0.5) * 34;
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+    img.data[i * 4 + 3] = 255;
   }
+  ctx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(1 / 180, 1 / 180); // UVs are in world units
+  t.repeat.set(1 / 28, 1 / 28);
   return t;
 }
 
@@ -269,10 +274,10 @@ export function createDevice3D({ canvas, view, buttons }) {
   renderer.shadowMap.type = THREE.VSMShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#c9cbce');
+  scene.background = new THREE.Color('#a8a8a8');
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
-  scene.environmentIntensity = 0.65;
+  scene.environmentIntensity = 0.45;
 
   // Perspective camera, a little below the console like a product shot, so
   // the sides of keys and recess walls show. Its frustum is skewed (off-axis)
@@ -283,7 +288,12 @@ export function createDevice3D({ canvas, view, buttons }) {
   const PLANE_Z = -8;
 
   // Key light from the top-left, for crisp highlights and soft shadows
-  const sun = new THREE.DirectionalLight('#ffffff', 1.5);
+  // Soft, diffused top-left studio light: a gentle key light with very soft
+  // shadows, plus an even sky/ground fill
+  const sun = new THREE.DirectionalLight('#ffffff', 0.62);
+  const sky = new THREE.HemisphereLight('#ffffff', '#6f7073', 0.5);
+  sky.position.set(0, 0, 1); // 'up' is towards the viewer here
+  scene.add(sky);
   // soft fill from the lower right so shadows aren't black
   const fill = new THREE.DirectionalLight('#eef2ff', 0.35);
   fill.position.set(400, -300, 600);
@@ -291,38 +301,50 @@ export function createDevice3D({ canvas, view, buttons }) {
   sun.position.set(-260, 420, 700);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.radius = 7;
-  sun.shadow.blurSamples = 16;
+  sun.shadow.radius = 12;
+  sun.shadow.blurSamples = 24;
   sun.shadow.bias = -0.0004;
   scene.add(sun, sun.target);
 
   // ---- materials ----
-  const brushed = brushedTexture();
+  // Matte bead-blasted aluminium body, a little darker anodised steel on the
+  // bezels, satin edges that catch the light, charcoal wells, polished screws
+  const BODY = '#8e9093';
+  const grain = grainTexture();
   const metal = new THREE.MeshPhysicalMaterial({
-    color: '#cfd2d6',
-    metalness: 0.6,
-    roughness: 0.5,
-    envMapIntensity: 0.55,
-    roughnessMap: brushed,
-    bumpMap: brushed,
-    bumpScale: 0.05,
-    anisotropy: 0.5,
+    color: BODY,
+    metalness: 0.2,
+    roughness: 0.78,
+    specularIntensity: 0.35, // bead-blasted: the shine is spread thin
+    roughnessMap: grain,
+    bumpMap: grain,
+    bumpScale: 0.025,
+    envMapIntensity: 0.3,
   });
   const ledgeMetal = new THREE.MeshPhysicalMaterial({
-    color: '#b3b6bb',
-    metalness: 0.6,
-    envMapIntensity: 0.5,
-    roughness: 0.38,
-    roughnessMap: brushed,
-    anisotropy: 0.4,
+    color: '#7c7e82',
+    metalness: 0.35,
+    roughness: 0.55,
+    roughnessMap: grain,
+    bumpMap: grain,
+    bumpScale: 0.015,
+    envMapIntensity: 0.6,
   });
-  const wallMetal = new THREE.MeshPhysicalMaterial({ color: '#8d9095', metalness: 0.5, roughness: 0.5, envMapIntensity: 0.45, side: THREE.DoubleSide });
-  // edges of the cut-outs: the same metal, so they read as one machined piece
-  const rimMetal = new THREE.MeshPhysicalMaterial({ color: '#cfd2d6', metalness: 0.6, roughness: 0.5, envMapIntensity: 0.55, side: THREE.DoubleSide });
-  const dark = new THREE.MeshStandardMaterial({ color: '#15130f', roughness: 0.85 });
+  // bevelled edges: same metal, smoother, so they get soft satin highlights;
+  // vertex colours shade the walls darker towards the bottom
+  const rimMetal = new THREE.MeshPhysicalMaterial({
+    color: BODY,
+    metalness: 0.35,
+    roughness: 0.42,
+    envMapIntensity: 0.45,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+  });
+  const wallMetal = rimMetal;
+  const dark = new THREE.MeshStandardMaterial({ color: '#181818', roughness: 0.95 });
   // The LCD stays truly black (the studio lighting would grey it out); its
-  // soft reflection is painted by the 2D layer
-  const glass = new THREE.MeshBasicMaterial({ color: '#0b0c0d' });
+  // semi-gloss reflection is painted by the 2D layer
+  const glass = new THREE.MeshBasicMaterial({ color: '#111213' });
 
   const bodyGroup = new THREE.Group();
   scene.add(bodyGroup);
@@ -362,12 +384,13 @@ export function createDevice3D({ canvas, view, buttons }) {
 
   // Static parts that don't depend on the screen size
   for (const h of surfaceHoles) {
-    bodyGroup.add(mesh(filletGeometry(h.rect, h.R, 0, h.depth), h.depth < -10 ? wallMetal : rimMetal));
+    // deep wells darken almost to charcoal at the bottom; shallow ones less
+    bodyGroup.add(mesh(filletGeometry(h.rect, h.R, 0, h.depth, 6, h.depth < -10 ? 0.12 : 0.45), rimMetal));
   }
   // Stepped bezels: a darker ledge, then a smaller fillet into the window
   const ledge = (outer, inner, z, innerDepth) => {
     bodyGroup.add(mesh(flatWithHoles(roundedRectPoints(outer.x, outer.y, outer.w, outer.h, outer.r), [grow(inner, 2)], z), ledgeMetal));
-    bodyGroup.add(mesh(filletGeometry(inner, 2, z, innerDepth), wallMetal));
+    bodyGroup.add(mesh(filletGeometry(inner, 2, z, innerDepth, 6, 0.35), wallMetal));
   };
   ledge(tankOuter, tankRect, -7, -12);
   ledge(lcdOuter, lcdRect, -6, -9);
@@ -376,8 +399,9 @@ export function createDevice3D({ canvas, view, buttons }) {
   bodyGroup.add(mesh(flatRect(tankRect, -12), dark));
 
   // Screws on the bezels
-  const screwMat = new THREE.MeshPhysicalMaterial({ color: '#d9dbdf', metalness: 1, roughness: 0.22 });
-  const slotMat = new THREE.MeshStandardMaterial({ color: '#3a3b3e', roughness: 0.6 });
+  // polished silver hardware
+  const screwMat = new THREE.MeshPhysicalMaterial({ color: '#f2f2f4', metalness: 1, roughness: 0.12, envMapIntensity: 1.2 });
+  const slotMat = new THREE.MeshStandardMaterial({ color: '#181818', roughness: 0.8 });
   const addScrew = (x, y, z, angle) => {
     // a low dome facing the viewer
     const dome = new THREE.Mesh(new THREE.SphereGeometry(4, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), screwMat);

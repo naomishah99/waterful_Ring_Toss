@@ -17,7 +17,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #c9cbce; /* aluminium, in case the 3D view is late */
+  background: #a8a8a8; /* studio grey, in case the 3D view is late */
   color: var(--dark);
   font-family: var(--ui-font);
   /* Stop scrolling, pull-to-refresh, double-tap zoom and text selection while playing */

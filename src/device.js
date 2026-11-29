@@ -127,8 +127,8 @@ function drawLcdGlass(ctx, k) {
   shape();
   ctx.clip();
   const g = ctx.createLinearGradient(x, LCD.y, x + w * 0.6, LCD.y + LCD.height);
-  g.addColorStop(0, 'rgba(255, 255, 255, 0.09)');
-  g.addColorStop(0.45, 'rgba(255, 255, 255, 0.03)');
+  g.addColorStop(0, 'rgba(255, 255, 255, 0.13)');
+  g.addColorStop(0.45, 'rgba(255, 255, 255, 0.04)');
   g.addColorStop(0.46, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = g;
   ctx.fillRect(x, LCD.y, w, LCD.height);

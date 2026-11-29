@@ -7,39 +7,42 @@
 
 export const WORLD = {
   width: 360,
-  height: 760,
+  height: 810,
 };
 
 // The console's body, inside the world
 export const CONSOLE = {
-  x: 8,
-  y: 8,
-  width: 344,
-  height: 744,
-  radius: 42,
+  x: 4,
+  y: 4,
+  width: 352,
+  height: 802,
+  radius: 46,
+  edge: 10, // rounded outer edge
 };
 
 // The LCD screen across the top: messages, time, presses and score
 export const LCD = {
-  x: 30,
-  y: 20,
-  width: 300,
-  height: 60,
+  // the screen's glass
+  x: 36,
+  y: 34,
+  width: 288,
+  height: 62,
 };
 
 // The water tank, below the screen
 export const TANK = {
   x: 30,
-  y: 112,
+  y: 130,
   width: 300,
-  height: 480,
+  height: 507,
   wallThickness: 60, // thick walls so fast-moving rings can't pass through
 };
 
 // The keys, below the tank
 export const CONTROLS_AREA = {
-  y: TANK.y + TANK.height + 18,
-  height: 118,
+  y: 656,
+  height: 112,
+  keysY: 712, // centre line of the jet keys
 };
 
 export const PHYSICS = {
@@ -106,16 +109,24 @@ export const JETS = {
 
 // Jet keys, one under each nozzle, plus a small Reset key between them
 export const BUTTONS = {
-  size: 80, // keycap width and height
-  hitRadius: 56, // a little forgiving for thumbs
+  size: 92, // keycap width and height
+  hitRadius: 60, // a little forgiving for thumbs
+  xs: [88, 272], // key centres (left, right)
 };
 
 export const RESET_KEY = {
   x: WORLD.width / 2,
-  y: CONTROLS_AREA.y + 82,
+  y: CONTROLS_AREA.keysY + 24,
   width: 50,
-  height: 26,
+  height: 28,
 };
+
+// Between the keys: the spirit level on top, then the two pump lights
+export const VIAL = { x: WORLD.width / 2 - 25, y: CONTROLS_AREA.keysY - 48, w: 50, h: 18, r: 9 };
+export const LEDS = [
+  { x: WORLD.width / 2 - 14, y: CONTROLS_AREA.keysY - 14 },
+  { x: WORLD.width / 2 + 14, y: CONTROLS_AREA.keysY - 14 },
+];
 
 // Hard speed limit (units per step). Thin pegs could otherwise be skipped
 // over by a ring moving further than its own thickness in one step.

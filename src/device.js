@@ -2,10 +2,10 @@
 // (device3d.js): the LCD's text, the pump lights, the spirit level's liquid,
 // and the soft shadow the bezel casts onto the tank. No outlines, only light
 // and shadow, to match the 3D render.
-import { LCD, TANK } from './config.js';
-import { VIAL, ledPosition } from './device3d.js';
+import { LCD, TANK, VIAL, LEDS } from './config.js';
 
 export const LCD_FONT = "'VT323', ui-monospace, monospace";
+export const LCD_RADIUS = 12;
 
 // Soft shadow on the inside of a shape. `k` converts world units to canvas
 // pixels, since shadowBlur ignores the transform.
@@ -24,7 +24,7 @@ function innerShadow(ctx, shape, color, blur, offsetX, offsetY, k) {
   ctx.restore();
 }
 
-export const TANK_RADIUS = 8;
+export const TANK_RADIUS = 10;
 export function tankShape(ctx) {
   ctx.beginPath();
   ctx.roundRect(TANK.x, TANK.y, TANK.width, TANK.height, TANK_RADIUS);
@@ -37,9 +37,9 @@ export function drawTankShade(ctx, k) {
 }
 
 // Pump lights: brighter green as each pump refills
-export function drawPumpLights(ctx, jets, buttons) {
+export function drawPumpLights(ctx, jets) {
   jets.forEach((jet, i) => {
-    const { x, y } = ledPosition(buttons[i], i);
+    const { x, y } = LEDS[i];
     const c = jet.charge;
     const full = c > 0.98;
     const g = ctx.createRadialGradient(x - 1.2, y - 1.4, 0.3, x, y, 4.2);
@@ -116,11 +116,11 @@ function fitText(ctx, text, x, y, size, maxWidth) {
 
 // Glass over the LCD: shadow from the bezel along the top, and a soft glare
 function drawLcdGlass(ctx, k) {
-  const x = LCD.x + 8;
-  const w = LCD.width - 16;
+  const x = LCD.x;
+  const w = LCD.width;
   const shape = () => {
     ctx.beginPath();
-    ctx.roundRect(x, LCD.y, w, LCD.height, 9);
+    ctx.roundRect(x, LCD.y, w, LCD.height, LCD_RADIUS);
   };
   innerShadow(ctx, shape, 'rgba(0, 0, 0, 0.9)', 5, 1.5, 2.5, k);
   ctx.save();
@@ -137,8 +137,8 @@ function drawLcdGlass(ctx, k) {
 
 export function drawLcd(ctx, { title, stats, cursor }, k) {
   drawLcdGlass(ctx, k);
-  const left = LCD.x + 22;
-  const maxW = LCD.width - 44;
+  const left = LCD.x + 16;
+  const maxW = LCD.width - 32;
   ctx.save();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
@@ -146,8 +146,8 @@ export function drawLcd(ctx, { title, stats, cursor }, k) {
 
   ctx.fillStyle = LCD_COLORS.white;
   ctx.shadowColor = 'rgba(238, 238, 232, 0.45)';
-  const tw = fitText(ctx, title, left, LCD.y + 27, 25, maxW - 12);
-  if (cursor) ctx.fillRect(left + tw + 3, LCD.y + 24, 9, 2.5);
+  const tw = fitText(ctx, title, left, LCD.y + 29, 25, maxW - 12);
+  if (cursor) ctx.fillRect(left + tw + 3, LCD.y + 26, 9, 2.5);
 
   let x = left;
   ctx.font = `18px ${LCD_FONT}`;
@@ -155,7 +155,7 @@ export function drawLcd(ctx, { title, stats, cursor }, k) {
     if (!s.text) continue;
     ctx.fillStyle = LCD_COLORS[s.color] ?? LCD_COLORS.white;
     ctx.shadowColor = ctx.fillStyle;
-    ctx.fillText(s.text, x, LCD.y + 49);
+    ctx.fillText(s.text, x, LCD.y + 51);
     x += ctx.measureText(s.text).width + 16;
   }
   ctx.restore();

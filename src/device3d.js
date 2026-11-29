@@ -2,7 +2,8 @@
 // game. Modelled on the user's reference renders: no outlines anywhere, just
 // light, reflections and soft shadows.
 //
-//   - bead-blasted aluminium body (#8E9093, fine micro-grain) that fills the screen
+//   - bead-blasted aluminium body (#8E9093, fine micro-grain) with a rounded
+//     outer edge, sitting on a flat #A8A8A8 background with a soft shadow
 //   - recesses machined into it with rounded (filleted) edges: a stepped
 //     bezel for the tank and the LCD, wells for the keys, holes for the pump
 //     lights, the spirit level and the speaker grille
@@ -17,16 +18,13 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { LCD, TANK, RESET_KEY, WORLD, CONSOLE } from './config.js';
+import { LCD, TANK, RESET_KEY, WORLD, CONSOLE, VIAL, LEDS } from './config.js';
 
 const KEY_COLORS = ['#b6e24e', '#d58ce8']; // lime (left), lilac (right)
 const CREAM = '#f1ebe0';
 const INK = '#24211e';
 const FLOOR_Z = -30; // bottom of the key wells
-
-// Shared with the 2D layer, which draws the lights and the level's liquid
-export const VIAL = { x: WORLD.width / 2 - 25, y: RESET_KEY.y - 64, w: 50, h: 18, r: 9 };
-export const ledPosition = (b, i) => ({ x: i === 0 ? b.x + b.size / 2 + 17 : b.x - b.size / 2 - 17, y: RESET_KEY.y - 30 });
+const BASE_Z = -44; // underside of the console, where its shadow falls
 
 // ---------- shapes ----------
 
@@ -104,13 +102,49 @@ function filletGeometry(rect, R, top, bottom, segs = 6, aoBottom = 0.5) {
       const b = r * n + ((i + 1) % n);
       const c = (r + 1) * n + i;
       const d = (r + 1) * n + ((i + 1) % n);
-      idx.push(a, c, b, b, c, d);
+      idx.push(a, b, c, b, d, c); // counter-clockwise from the open side
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+// The console's rounded outer edge: from the flat top, a quarter-round of
+// radius R rolling outward and down, then the side wall down to `bottom`
+function outerEdgeGeometry(rect, R, bottom, segs = 10) {
+  const pts = roundedRectPoints(rect.x, rect.y, rect.w, rect.h, rect.r, 12);
+  const rings = [];
+  for (let k = 0; k <= segs; k++) {
+    const th = (k / segs) * (Math.PI / 2);
+    rings.push({ off: -R * (1 - Math.sin(th)), z: -R * (1 - Math.cos(th)), ns: Math.sin(th), nz: Math.cos(th) });
+  }
+  rings.push({ off: 0, z: bottom, ns: 1, nz: 0 });
+  const pos = [];
+  const nor = [];
+  for (const ring of rings) {
+    for (const p of pts) {
+      pos.push(p.x + p.nx * ring.off, p.y + p.ny * ring.off, ring.z);
+      nor.push(p.nx * ring.ns, p.ny * ring.ns, ring.nz);
+    }
+  }
+  const idx = [];
+  const n = pts.length;
+  for (let r = 0; r < rings.length - 1; r++) {
+    for (let i = 0; i < n; i++) {
+      const a = r * n + i;
+      const b = r * n + ((i + 1) % n);
+      const c = (r + 1) * n + i;
+      const d = (r + 1) * n + ((i + 1) % n);
+      idx.push(a, b, c, b, d, c);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setIndex(idx);
   return g;
 }
@@ -274,7 +308,7 @@ export function createDevice3D({ canvas, view, buttons }) {
   renderer.shadowMap.type = THREE.VSMShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#a8a8a8');
+  scene.background = new THREE.Color('#a8a8a8'); // flat studio grey
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
   scene.environmentIntensity = 0.45;
@@ -285,7 +319,7 @@ export function createDevice3D({ canvas, view, buttons }) {
   const camera = new THREE.PerspectiveCamera();
   const CAM_DISTANCE = 1500;
   const CAM_BELOW = 260; // how far below the bottom of the screen the camera sits
-  const PLANE_Z = -8;
+  const PLANE_Z = -12;
 
   // Key light from the top-left, for crisp highlights and soft shadows
   // Soft, diffused top-left studio light: a gentle key light with very soft
@@ -322,23 +356,25 @@ export function createDevice3D({ canvas, view, buttons }) {
     envMapIntensity: 0.3,
   });
   const ledgeMetal = new THREE.MeshPhysicalMaterial({
-    color: '#7c7e82',
-    metalness: 0.35,
-    roughness: 0.55,
+    color: '#76787c',
+    metalness: 0.25,
+    roughness: 0.58,
+    specularIntensity: 0.4,
     roughnessMap: grain,
     bumpMap: grain,
     bumpScale: 0.015,
-    envMapIntensity: 0.6,
+    envMapIntensity: 0.3,
   });
-  // bevelled edges: same metal, smoother, so they get soft satin highlights;
+  // bevelled edges: same metal, a touch smoother for a soft satin sheen (kept
+  // gentle so edges never read as bright outlines);
   // vertex colours shade the walls darker towards the bottom
   const rimMetal = new THREE.MeshPhysicalMaterial({
     color: BODY,
-    metalness: 0.35,
-    roughness: 0.42,
-    envMapIntensity: 0.45,
+    metalness: 0.25,
+    roughness: 0.58,
+    specularIntensity: 0.55,
+    envMapIntensity: 0.35,
     vertexColors: true,
-    side: THREE.DoubleSide,
   });
   const wallMetal = rimMetal;
   const dark = new THREE.MeshStandardMaterial({ color: '#181818', roughness: 0.95 });
@@ -350,15 +386,13 @@ export function createDevice3D({ canvas, view, buttons }) {
   scene.add(bodyGroup);
 
   // ---- layout (world units) ----
-  const tankRect = { x: TANK.x, y: TANK.y, w: TANK.width, h: TANK.height, r: 8 };
-  const lcdRect = { x: LCD.x + 8, y: LCD.y, w: LCD.width - 16, h: LCD.height, r: 9 };
-  const keyWells = buttons.map((b) => ({ x: b.x - b.size / 2 - 5, y: b.y - b.size / 2 - 5, w: b.size + 10, h: b.size + 10, r: 25 }));
+  const consoleRect = { x: CONSOLE.x, y: CONSOLE.y, w: CONSOLE.width, h: CONSOLE.height, r: CONSOLE.radius };
+  const tankRect = { x: TANK.x, y: TANK.y, w: TANK.width, h: TANK.height, r: 10 };
+  const lcdRect = { x: LCD.x, y: LCD.y, w: LCD.width, h: LCD.height, r: 12 };
+  const keyWells = buttons.map((b) => ({ x: b.x - b.size / 2 - 6, y: b.y - b.size / 2 - 6, w: b.size + 12, h: b.size + 12, r: 27 }));
   const resetWell = { x: RESET_KEY.x - RESET_KEY.width / 2 - 4, y: RESET_KEY.y - RESET_KEY.height / 2 - 4, w: RESET_KEY.width + 8, h: RESET_KEY.height + 8, r: (RESET_KEY.height + 8) / 2 };
   const vial = VIAL;
-  const leds = buttons.map((b, i) => {
-    const { x, y } = ledPosition(b, i);
-    return { x: x - 5.5, y: y - 5.5, w: 11, h: 11, r: 5.5 };
-  });
+  const leds = LEDS.map(({ x, y }) => ({ x: x - 5.5, y: y - 5.5, w: 11, h: 11, r: 5.5 }));
   const grille = [];
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 9; col++) {
@@ -368,13 +402,14 @@ export function createDevice3D({ canvas, view, buttons }) {
     }
   }
 
-  // Each recess: the hole at the surface, a fillet, and a wall down to `depth`
-  // Generous fillets so edges are shaped by soft light, not thin bright lines
-  const tankOuter = grow(tankRect, 10);
-  const lcdOuter = grow(lcdRect, 8);
+  // Each recess: the hole at the surface, a generous fillet, and a wall down
+  // to `depth`. The tank and LCD get chunky two-step bezels: the body steps
+  // down onto a wide anodised ledge, which steps down again into the window.
+  const tankOuter = { ...grow(tankRect, 10), r: 10 }; // tighter corners leave room for the screws
+  const lcdOuter = grow(lcdRect, 10);
   const surfaceHoles = [
-    { rect: tankOuter, R: 5, depth: -7 },
-    { rect: lcdOuter, R: 5, depth: -6 },
+    { rect: tankOuter, R: 5, depth: -9 },
+    { rect: lcdOuter, R: 6, depth: -9 },
     ...keyWells.map((rect) => ({ rect, R: 4, depth: FLOOR_Z })),
     { rect: resetWell, R: 3, depth: FLOOR_Z },
     { rect: vial, R: 2, depth: -6 },
@@ -382,68 +417,64 @@ export function createDevice3D({ canvas, view, buttons }) {
     ...grille.map((rect) => ({ rect, R: 0.6, depth: -6 })),
   ];
 
-  // Static parts that don't depend on the screen size
   for (const h of surfaceHoles) {
     // deep wells darken almost to charcoal at the bottom; shallow ones less
-    bodyGroup.add(mesh(filletGeometry(h.rect, h.R, 0, h.depth, 6, h.depth < -10 ? 0.12 : 0.45), rimMetal));
+    bodyGroup.add(mesh(filletGeometry(h.rect, h.R, 0, h.depth, 6, h.depth < -10 ? 0.12 : 0.5), rimMetal));
   }
-  // Stepped bezels: a darker ledge, then a smaller fillet into the window
-  const ledge = (outer, inner, z, innerDepth) => {
-    bodyGroup.add(mesh(flatWithHoles(roundedRectPoints(outer.x, outer.y, outer.w, outer.h, outer.r), [grow(inner, 2)], z), ledgeMetal));
-    bodyGroup.add(mesh(filletGeometry(inner, 2, z, innerDepth, 6, 0.35), wallMetal));
+  const ledge = (outer, inner, R, z, innerDepth) => {
+    bodyGroup.add(mesh(flatWithHoles(roundedRectPoints(outer.x, outer.y, outer.w, outer.h, outer.r), [grow(inner, R)], z), ledgeMetal));
+    bodyGroup.add(mesh(filletGeometry(inner, R, z, innerDepth, 6, 0.3), wallMetal));
   };
-  ledge(tankOuter, tankRect, -7, -12);
-  ledge(lcdOuter, lcdRect, -6, -9);
-  const lcdGlass = mesh(flatRect(lcdRect, -9), glass);
-  bodyGroup.add(lcdGlass);
-  bodyGroup.add(mesh(flatRect(tankRect, -12), dark));
+  ledge(tankOuter, tankRect, 4, -9, -16);
+  ledge(lcdOuter, lcdRect, 4, -9, -15);
+  bodyGroup.add(mesh(flatRect(lcdRect, -15), glass));
+  bodyGroup.add(mesh(flatRect(tankRect, -16), dark));
 
-  // Screws on the bezels
-  // polished silver hardware
+  // The top surface, the rounded outer edge, and the dark inside of the wells
+  const inner = grow(consoleRect, -CONSOLE.edge);
+  const surface = mesh(
+    flatWithHoles(roundedRectPoints(inner.x, inner.y, inner.w, inner.h, inner.r, 12), surfaceHoles.map((h) => grow(h.rect, h.R)), 0),
+    metal,
+  );
+  surface.castShadow = true;
+  const edge = mesh(outerEdgeGeometry(inner, CONSOLE.edge, BASE_Z), metal);
+  edge.castShadow = true;
+  bodyGroup.add(surface, edge, mesh(flatRect(inner, FLOOR_Z), dark));
+
+  // Soft shadow on the background (the background colour itself stays flat)
+  const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), new THREE.ShadowMaterial({ opacity: 0.24 }));
+  shadowCatcher.position.set(WORLD.width / 2, -WORLD.height / 2, BASE_Z);
+  shadowCatcher.receiveShadow = true;
+  scene.add(shadowCatcher);
+
+  // Polished silver screws in the corners of the tank bezel
   const screwMat = new THREE.MeshPhysicalMaterial({ color: '#f2f2f4', metalness: 1, roughness: 0.12, envMapIntensity: 1.2 });
   const slotMat = new THREE.MeshStandardMaterial({ color: '#181818', roughness: 0.8 });
   const addScrew = (x, y, z, angle) => {
+    const r = 4.6;
     // a low dome facing the viewer
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(4, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), screwMat);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), screwMat);
     dome.rotation.x = Math.PI / 2;
-    dome.scale.set(1, 0.4, 1);
+    dome.scale.set(1, 0.38, 1);
     dome.position.set(x, -y, z);
     dome.castShadow = true;
-    const slot = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.9, 0.6), slotMat);
-    slot.position.set(x, -y, z + 1.5);
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(r * 1.4, 1, 0.6), slotMat);
+    slot.position.set(x, -y, z + r * 0.36);
     slot.rotation.z = angle;
     bodyGroup.add(dome, slot);
   };
-  const ts = 5.5; // screw inset on the tank ledge
-  addScrew(tankOuter.x + ts, tankOuter.y + ts, -7, 0.4);
-  addScrew(tankOuter.x + tankOuter.w - ts, tankOuter.y + ts, -7, 1.9);
-  addScrew(tankOuter.x + ts, tankOuter.y + tankOuter.h - ts, -7, 2.6);
-  addScrew(tankOuter.x + tankOuter.w - ts, tankOuter.y + tankOuter.h - ts, -7, 1.1);
-  addScrew(lcdOuter.x + 4.5, lcdOuter.y + lcdOuter.h / 2, -6, 0.7);
-  addScrew(lcdOuter.x + lcdOuter.w - 4.5, lcdOuter.y + lcdOuter.h / 2, -6, 2.2);
+  const si = 3.6; // screw centres sit just outside the window's corners
+  addScrew(TANK.x - si, TANK.y - si, -9, 0.4);
+  addScrew(TANK.x + TANK.width + si, TANK.y - si, -9, 1.9);
+  addScrew(TANK.x - si, TANK.y + TANK.height + si, -9, 2.6);
+  addScrew(TANK.x + TANK.width + si, TANK.y + TANK.height + si, -9, 1.1);
 
   // Keys
   const keys = buttons.map((b, i) =>
-    makeKey({ x: b.x, y: b.y, w: b.size, h: b.size, color: KEY_COLORS[i % 2], legend: legendTexture(i === 0 ? 'L' : 'R'), corner: 19, height: 40 }),
+    makeKey({ x: b.x, y: b.y, w: b.size, h: b.size, color: KEY_COLORS[i % 2], legend: legendTexture(i === 0 ? 'L' : 'R'), corner: 22, height: 42 }),
   );
   const resetKey = makeKey({ x: RESET_KEY.x, y: RESET_KEY.y, w: RESET_KEY.width, h: RESET_KEY.height, color: CREAM, legend: resetLegendTexture(), corner: RESET_KEY.height / 2 - 0.5, height: 36 });
   for (const k of [...keys, resetKey]) scene.add(k.group);
-
-  // Surface and dark floor: rebuilt on resize so the body fills the screen
-  let surface = null;
-  let floor = null;
-  function buildSurface(rect) {
-    if (surface) bodyGroup.remove(surface, floor);
-    const outer = [
-      { x: rect.left, y: rect.top },
-      { x: rect.left, y: rect.bottom },
-      { x: rect.right, y: rect.bottom },
-      { x: rect.right, y: rect.top },
-    ];
-    surface = mesh(flatWithHoles(outer, surfaceHoles.map((h) => grow(h.rect, h.R)), 0), metal);
-    floor = mesh(flatRect({ x: rect.left, y: -rect.top, w: rect.right - rect.left, h: rect.top - rect.bottom, r: 0 }, FLOOR_Z), dark);
-    bodyGroup.add(surface, floor);
-  }
 
   function mesh(geo, mat) {
     const m = new THREE.Mesh(geo, mat);
@@ -475,18 +506,19 @@ export function createDevice3D({ canvas, view, buttons }) {
     const f = near / (CAM_DISTANCE - PLANE_Z);
     camera.projectionMatrix.makePerspective((rect.left - cx) * f, (rect.right - cx) * f, (rect.top - cy) * f, (rect.bottom - cy) * f, near, far);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    const pad = 40;
-    buildSurface({ left: rect.left - pad, right: rect.right + pad, top: rect.top + pad, bottom: rect.bottom - pad });
     const sc = sun.shadow.camera;
-    sc.left = rect.left - 60;
-    sc.right = rect.right + 60;
-    sc.top = rect.top + 60;
-    sc.bottom = rect.bottom - 60;
+    // generous bounds (in the light's own frame) so the whole console and
+    // its shadow are always covered
+    const span = Math.max(rect.right - rect.left, rect.top - rect.bottom) / 2 + 250;
+    sc.left = -span;
+    sc.right = span;
+    sc.top = span;
+    sc.bottom = -span;
     sc.near = 1;
     sc.far = 2000;
     sc.updateProjectionMatrix();
     sun.target.position.set((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2, 0);
-    sun.position.set(sun.target.position.x - 380, sun.target.position.y + 520, 620);
+    sun.position.set(sun.target.position.x - 300, sun.target.position.y + 420, 900);
     needsRender = true;
   }
   window.addEventListener('resize', () => requestAnimationFrame(resize));

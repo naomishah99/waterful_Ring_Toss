@@ -1,11 +1,11 @@
 // The jet buttons: on-screen (multi-touch, so both can be held at once) and
 // keyboard for testing on a laptop (A = left, L = right, R = reset).
-import { BUTTONS, CONTROLS_AREA, JETS, RESET_KEY } from './config.js';
+import { BUTTONS, CONTROLS_AREA, RESET_KEY } from './config.js';
 
-// Each button sits under its nozzle
-export const buttonLayout = JETS.nozzles.map(({ x }) => ({
+// One key per nozzle (left, right)
+export const buttonLayout = BUTTONS.xs.map((x) => ({
   x,
-  y: CONTROLS_AREA.y + CONTROLS_AREA.height / 2 - 6,
+  y: CONTROLS_AREA.keysY,
   size: BUTTONS.size,
 }));
 

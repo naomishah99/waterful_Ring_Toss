@@ -451,5 +451,5 @@ export function drawScene(view, engine, { pegs, jets, buttons, bubbles, down, lc
 
   drawLcd(ctx, lcd, k);
   drawLevel(ctx, down, k);
-  drawPumpLights(ctx, jets, buttons);
+  drawPumpLights(ctx, jets);
 }

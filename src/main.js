@@ -8,6 +8,7 @@ import { createView } from './view.js';
 import { createWorld } from './world.js';
 import { startLoop } from './loop.js';
 import { drawScene } from './render.js';
+import { createDevice3D } from './device3d.js';
 import { drawDebug } from './debugRender.js';
 import { createBubbles } from './bubbles.js';
 import { spawnRings } from './rings.js';
@@ -35,6 +36,7 @@ const shake = createShake();
 const bubbles = createBubbles();
 let rings = spawnRings(engine.world);
 
+const device3d = createDevice3D({ canvas: document.getElementById('device3d'), view, buttons: buttonLayout });
 const debugInput = setupDebugInput({ canvas, view, engine, getRings: () => rings });
 const arcade = createArcade({ ringCount: RING.count });
 const game = createGame({ ringCount: RING.count, onWin: () => bubbles.burst(1.3) });
@@ -141,8 +143,8 @@ startLoop({
       bubbles: bubbles.list,
       down: tilt.down(),
       lcd: arcade.lines(game, scored),
-      resetHeld: controls.resetHeld(),
     });
+    device3d.update(jets.jets.map((j) => j.held), controls.resetHeld());
     if (debugInput.enabled) drawDebug(view, engine, { water });
     if (debugInput.enabled) {
       const tiltDeg = Math.round((tilt.state.angle * 180) / Math.PI);

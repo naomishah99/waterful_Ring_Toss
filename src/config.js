@@ -22,7 +22,7 @@ export const CONSOLE = {
 // The LCD screen across the top: messages, time, presses and score
 export const LCD = {
   x: 30,
-  y: 26,
+  y: 20,
   width: 300,
   height: 60,
 };
@@ -106,14 +106,14 @@ export const JETS = {
 
 // Jet keys, one under each nozzle, plus a small Reset key between them
 export const BUTTONS = {
-  size: 86, // keycap width and height
+  size: 80, // keycap width and height
   hitRadius: 56, // a little forgiving for thumbs
 };
 
 export const RESET_KEY = {
   x: WORLD.width / 2,
   y: CONTROLS_AREA.y + 82,
-  width: 62,
+  width: 50,
   height: 26,
 };
 

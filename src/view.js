@@ -25,8 +25,13 @@ export function createView(canvas) {
     ctx.setTransform(s, 0, 0, s, view.offsetX * view.dpr, view.offsetY * view.dpr);
   };
 
+  // Fill with `color`, or clear to transparent when color is null
   view.clear = (color) => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (color == null) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
     ctx.fillStyle = color;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   };

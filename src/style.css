@@ -17,7 +17,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #e3e3e6; /* studio backdrop behind the console */
+  background: #c9cbce; /* aluminium, in case the 3D view is late */
   color: var(--dark);
   font-family: var(--ui-font);
   /* Stop scrolling, pull-to-refresh, double-tap zoom and text selection while playing */
@@ -28,7 +28,11 @@ body {
   -webkit-touch-callout: none;
 }
 
+/* The 3D console (device3d.js) fills the screen; the game canvas sits on top */
+#device3d,
 #game {
+  position: fixed;
+  inset: 0;
   display: block;
   width: 100vw;
   height: 100dvh;

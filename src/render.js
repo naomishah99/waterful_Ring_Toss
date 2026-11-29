@@ -1,51 +1,18 @@
 // The game's look (Step 9): a cartoony seabed whose colours follow the real
-// time of day (timeOfDay.js), inside a handheld console (device.js) with an
-// LCD screen and chunky keycaps.
+// time of day (timeOfDay.js). It's drawn on a transparent canvas over the 3D
+// console (device3d.js), inside the console's tank window.
 //
 // Everything is drawn in world units (see view.js), back to front.
 import Matter from 'matter-js';
 import { TANK, RING, PEGS } from './config.js';
-import { BACKDROP_COLOR, drawConsoleBase, drawTankEdge, drawJetKey, drawResetKey, drawPumpLights, drawLevel, drawLcd } from './device.js';
+import { tankShape, drawTankShade, drawPumpLights, drawLevel, drawLcd } from './device.js';
 import { currentHour, paletteAt } from './timeOfDay.js';
 
 export const FONT = "'VT323', ui-monospace, monospace";
 
-const C = {
-  frame: '#c3c7cb', // 90s window grey
-  light: '#ffffff',
-  shadow: '#86898d',
-  darkShadow: '#1d1f22',
-};
-
 const FLOOR = TANK.y + TANK.height;
 
 // ---------- small helpers ----------
-
-// 90s bevel: light on top/left and dark on bottom/right (raised), or the
-// other way round (sunken)
-function bevel(ctx, x, y, w, h, raised = true, depth = 2) {
-  const tl = raised ? C.light : C.shadow;
-  const br = raised ? C.darkShadow : C.light;
-  const tl2 = raised ? '#e4e6e8' : C.darkShadow;
-  const br2 = raised ? C.shadow : '#e4e6e8';
-  ctx.lineWidth = 1;
-  const edge = (a, b, i) => {
-    ctx.strokeStyle = a;
-    ctx.beginPath();
-    ctx.moveTo(x + i + 0.5, y + h - i - 0.5);
-    ctx.lineTo(x + i + 0.5, y + i + 0.5);
-    ctx.lineTo(x + w - i - 0.5, y + i + 0.5);
-    ctx.stroke();
-    ctx.strokeStyle = b;
-    ctx.beginPath();
-    ctx.moveTo(x + w - i - 0.5, y + i + 0.5);
-    ctx.lineTo(x + w - i - 0.5, y + h - i - 0.5);
-    ctx.lineTo(x + i + 0.5, y + h - i - 0.5);
-    ctx.stroke();
-  };
-  edge(tl, br, 0);
-  if (depth > 1) edge(tl2, br2, 1);
-}
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -294,14 +261,21 @@ function drawSea(ctx, t, pal) {
 }
 
 function drawNozzles(ctx, jets) {
+  // small metal vents in the sand, lit from the top-left
   for (const jet of jets) {
     const x = jet.x - 12;
     const y = FLOOR - 7;
-    ctx.fillStyle = C.frame;
-    ctx.fillRect(x, y, 24, 7);
-    bevel(ctx, x, y, 24, 7, true, 1);
-    ctx.fillStyle = C.darkShadow;
-    for (let i = 0; i < 3; i++) ctx.fillRect(x + 5 + i * 6, y + 2, 3, 3);
+    const g = ctx.createLinearGradient(0, y, 0, y + 7);
+    g.addColorStop(0, '#f2f3f5');
+    g.addColorStop(1, '#9a9da2');
+    ctx.fillStyle = g;
+    roundRect(ctx, x, y, 24, 7, [3, 3, 0, 0]);
+    ctx.fill();
+    ctx.fillStyle = '#2c2e31';
+    for (let i = 0; i < 3; i++) {
+      roundRect(ctx, x + 5 + i * 6, y + 2, 3, 3, 1);
+      ctx.fill();
+    }
   }
 }
 
@@ -447,15 +421,20 @@ function currentPalette(nowMs) {
   return palette;
 }
 
-export function drawScene(view, engine, { pegs, jets, buttons, bubbles, down, lcd, resetHeld }) {
+// Draws everything that lives on the 2D canvas, over the 3D console:
+// the tank's contents, the LCD text, the pump lights and the spirit level
+export function drawScene(view, engine, { pegs, jets, buttons, bubbles, down, lcd }) {
   const { ctx } = view;
   const now = performance.now();
   const t = now / 1000;
   const pal = currentPalette(now);
   const k = view.scale * view.dpr; // world units -> canvas pixels
-  view.clear(BACKDROP_COLOR);
-  drawConsoleBase(view, buttons); // body, bezels, LCD glass, key wells
+  view.clear(null); // transparent: the 3D console shows through
+  view.applyTransform();
 
+  ctx.save();
+  tankShape(ctx);
+  ctx.clip();
   drawSea(ctx, t, pal);
   drawNozzles(ctx, jets);
 
@@ -467,11 +446,10 @@ export function drawScene(view, engine, { pegs, jets, buttons, bubbles, down, lc
   drawBubbles(ctx, bubbles);
   drawPegScores(ctx, pegs);
   drawGlass(ctx);
-  drawTankEdge(ctx);
+  ctx.restore();
+  drawTankShade(ctx, k);
 
   drawLcd(ctx, lcd, k);
   drawLevel(ctx, down, k);
   drawPumpLights(ctx, jets, buttons);
-  buttons.forEach((b, i) => drawJetKey(ctx, b, jets[i], i, k));
-  drawResetKey(ctx, resetHeld, k);
 }
